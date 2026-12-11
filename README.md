@@ -4,11 +4,11 @@ Dashboard for comparing current promotional prices in Ukrainian supermarkets, fo
 
 Live site after GitHub Pages is enabled:
 
-`https://igsamchenko-cmyk.github.io/Promowatch/`
+`https://igorsamcenko.github.io/Promowatch/`
 
 ## Publish
 
-1. Upload all files from this folder to the root of the `igsamchenko-cmyk/Promowatch` repository.
+1. Upload all files from this folder to the root of the `igorsamcenko/Promowatch` repository.
 2. Open repository settings: `Settings -> Pages`.
 3. Set `Source` to `Deploy from a branch`.
 4. Select branch `main` and folder `/root`.
