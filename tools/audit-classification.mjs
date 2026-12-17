@@ -112,19 +112,20 @@ function buildAudit(deals) {
       name: "meat_not_pasta_snack_or_flavor",
       description: "Паста, вермішель, чипси й картопляне пюре зі смаком курки не повинні бути у м'ясі.",
       test: item => item.category === "М'ясо"
-        && /вермішел|локшин|макарон|ч[іи]пс|пюре картоп|зі смаком курк/.test(text(item.name))
+        && /вермішел|локшин|макарон|ч[іи]пс|пюре картоп|картоплян[а-яіїєґ]* пюре|зі смаком курк/.test(text(item.name))
     },
     {
       name: "produce_not_flavored_goods",
       description: "Смакові назви соусів, напоїв, чипсів, цукерок і йогуртів не повинні бути овочами чи фруктами.",
       test: item => item.category === "Овочі та фрукти"
+        && !/батальйон смаку/.test(text(item.name))
         && /смак|соус|приправа|напій|цукер|ч[іи]пс|йогурт|паста/.test(text(item.name))
     },
     {
       name: "dairy_not_cereal_or_pasta",
       description: "Каші, пластівці, макарони й вермішель не повинні бути у молочці.",
       test: item => item.category === "Молочні"
-        && !/паста[-\s]?філата|паста сирков/.test(text(item.name))
+        && !/паста[-\s]?філата|паста сирков|сирков[а-яіїєґ]* паста/.test(text(item.name))
         && /каша|пластівц|мюслі|круп|вермішел|макарон|паста/.test(text(item.name))
     }
   ];

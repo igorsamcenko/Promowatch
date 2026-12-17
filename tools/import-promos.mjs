@@ -247,9 +247,8 @@ async function importSource(source) {
     lastPage = Math.max(lastPage, lastPageFrom(html, source.url));
     const cards = parseCards(html, source);
     pages += 1;
-    const before = unique.size;
     for (const item of cards) unique.set(item.externalId, item);
-    if (!cards.length || unique.size === before) break;
+    if (!cards.length) break;
   }
 
   const uniqueItems = [...unique.values()];
