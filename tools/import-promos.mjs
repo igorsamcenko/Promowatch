@@ -233,7 +233,10 @@ async function fetchText(url) {
       "Accept-Language": "uk-UA,uk;q=0.9"
     }
   });
-  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+  if (!response.ok) {
+    const snippet = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 200);
+    throw new Error(`${response.status} ${response.statusText}${snippet ? ` | ${snippet}` : ""}`);
+  }
   return response.text();
 }
 
@@ -295,6 +298,10 @@ for (const source of sources) {
   } catch (error) {
     results.push({ source, items: [], pages: 0, error: error.message });
   }
+}
+
+for (const result of results) {
+  console.log(`${result.source.store}: ${result.items.length} deals, ${result.pages} pages${result.error ? `, error: ${result.error}` : ""}`);
 }
 
 const deals = results
