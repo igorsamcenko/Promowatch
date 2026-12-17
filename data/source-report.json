@@ -2,61 +2,34 @@
   {
     "source": {
       "store": "АТБ",
-      "slug": "atbmarket.com",
-      "url": "https://de-deshevshe.com.ua/city/lviv/shop/atbmarket.com/"
+      "promo": "Економія",
+      "slug": "atb-economy",
+      "url": "https://www.atbmarket.com/catalog/economy"
     },
-    "count": 700,
+    "count": 493,
     "pages": 15,
     "error": null
   },
   {
     "source": {
-      "store": "Сільпо",
-      "slug": "silpo.ua",
-      "url": "https://de-deshevshe.com.ua/city/lviv/shop/silpo.ua/"
+      "store": "АТБ",
+      "promo": "Акція 7 днів",
+      "slug": "atb-7-days",
+      "url": "https://www.atbmarket.com/catalog/388-aktsiya-7-dniv"
     },
-    "count": 5568,
-    "pages": 120,
+    "count": 97,
+    "pages": 4,
     "error": null
   },
   {
     "source": {
-      "store": "Метро",
-      "slug": "metro.zakaz.ua",
-      "url": "https://de-deshevshe.com.ua/city/lviv/shop/metro.zakaz.ua/"
+      "store": "АТБ",
+      "promo": "Суперціна",
+      "slug": "atb-supertsina",
+      "url": "https://www.atbmarket.com/promo/sale_tovari"
     },
-    "count": 1259,
-    "pages": 27,
-    "error": null
-  },
-  {
-    "source": {
-      "store": "Рукавичка",
-      "slug": "rukavychka.ua",
-      "url": "https://de-deshevshe.com.ua/city/lviv/shop/rukavychka.ua/"
-    },
-    "count": 396,
-    "pages": 9,
-    "error": null
-  },
-  {
-    "source": {
-      "store": "Близенько",
-      "slug": "blyzenko.ua",
-      "url": "https://de-deshevshe.com.ua/city/lviv/shop/blyzenko.ua/"
-    },
-    "count": 26,
-    "pages": 1,
-    "error": null
-  },
-  {
-    "source": {
-      "store": "Ашан",
-      "slug": "auchan.zakaz.ua",
-      "url": "https://de-deshevshe.com.ua/city/lviv/shop/auchan.zakaz.ua/"
-    },
-    "count": 3021,
-    "pages": 64,
+    "count": 689,
+    "pages": 21,
     "error": null
   }
 ]
