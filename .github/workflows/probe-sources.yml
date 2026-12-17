@@ -12,10 +12,9 @@ jobs:
         run: |
           mkdir out
           UA="Mozilla/5.0 PromoWatch prototype"
-          for p in "catalog/economy" "catalog/economy?page=2" "catalog/388-aktsiya-7-dniv" "promo/sale_tovari" "promo/all" "promo/znyzhky"; do
-            f="out/$(echo "$p" | tr '/?=' '___').html"
-            curl -s -A "$UA" -H "Accept-Language: uk" -D "$f.headers" -o "$f" "https://www.atbmarket.com/$p"
-            echo "$p $(wc -c < "$f")"
+          for p in "js/script.js" "js/starter/main.js" "js/starter/catalog.js"; do
+            f="out/$(echo "$p" | tr '/?=' '___')"
+            curl -s -A "$UA" -o "$f" "https://www.atbmarket.com/$p"; echo "$p $(wc -c < "$f")"
           done
       - name: Commit samples
         run: |
