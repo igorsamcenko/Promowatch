@@ -2,6 +2,8 @@ name: Probe sources (temporary)
 on:
   push:
     branches: [probe-sources]
+permissions:
+  contents: write
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -15,7 +17,8 @@ jobs:
             curl -s -A "$UA" -H "Accept-Language: uk" -D "$f.headers" -o "$f" "https://www.atbmarket.com/$p"
             echo "$p $(wc -c < "$f")"
           done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: atb
-          path: out
+      - name: Commit samples
+        run: |
+          git init -q s && cd s && cp -r ../out . && git checkout -q -b probe-samples
+          git -c user.name=probe -c user.email=probe@example.invalid add . && git -c user.name=probe -c user.email=probe@example.invalid commit -qm samples
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" probe-samples
