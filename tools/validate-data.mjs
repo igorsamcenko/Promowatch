@@ -5,7 +5,7 @@ import dealValidation from "../assets/deal-validation.js";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const dealsPath = join(root, "data", "deals.json");
-const MIN_DEALS_TOTAL = 2000;
+const MIN_DEALS_TOTAL = 300;
 const MAX_INVALID_EXAMPLES = 10;
 
 function fail(message, details = []) {

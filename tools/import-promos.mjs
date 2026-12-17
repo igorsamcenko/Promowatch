@@ -6,16 +6,18 @@ import { classifyDeal, colors as refinedColors } from "./classifier.mjs";
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const dataDir = join(root, "data");
 const dealsPath = join(dataDir, "deals.json");
-const MIN_DEALS_TOTAL = 2000;
+const MIN_DEALS_TOTAL = 300;
 const MIN_PREVIOUS_TOTAL_RATIO = 0.6;
+const SOURCE_ID = "atbmarket.com";
+const ATB_BASE = "https://www.atbmarket.com";
+const MAX_PAGES_PER_SOURCE = 60;
+const PAGE_DELAY_MS = 700;
 
+// ATB promo prices on its own site were checked against ATB Lviv listings (17.12.2026): same prices.
 const sources = [
-  { store: "АТБ", slug: "atbmarket.com", url: "https://de-deshevshe.com.ua/city/lviv/shop/atbmarket.com/" },
-  { store: "Сільпо", slug: "silpo.ua", url: "https://de-deshevshe.com.ua/city/lviv/shop/silpo.ua/" },
-  { store: "Метро", slug: "metro.zakaz.ua", url: "https://de-deshevshe.com.ua/city/lviv/shop/metro.zakaz.ua/" },
-  { store: "Рукавичка", slug: "rukavychka.ua", url: "https://de-deshevshe.com.ua/city/lviv/shop/rukavychka.ua/" },
-  { store: "Близенько", slug: "blyzenko.ua", url: "https://de-deshevshe.com.ua/city/lviv/shop/blyzenko.ua/" },
-  { store: "Ашан", slug: "auchan.zakaz.ua", url: "https://de-deshevshe.com.ua/city/lviv/shop/auchan.zakaz.ua/" }
+  { store: "АТБ", promo: "Економія", slug: "atb-economy", url: `${ATB_BASE}/catalog/economy` },
+  { store: "АТБ", promo: "Акція 7 днів", slug: "atb-7-days", url: `${ATB_BASE}/catalog/388-aktsiya-7-dniv` },
+  { store: "АТБ", promo: "Суперціна", slug: "atb-supertsina", url: `${ATB_BASE}/promo/sale_tovari` }
 ];
 
 function decodeHtml(text = "") {
@@ -83,8 +85,11 @@ function todayIso() {
 async function readPreviousDealsTotal() {
   try {
     const previous = JSON.parse(await readFile(dealsPath, "utf8"));
-    if (Number.isFinite(previous?.meta?.total)) return previous.meta.total;
-    if (Array.isArray(previous?.deals)) return previous.deals.length;
+    // Compare only with deals from the same source, so switching sources does not trip the drop guard.
+    if (Array.isArray(previous?.deals)) {
+      const sameSource = previous.deals.filter((deal) => deal?.source === SOURCE_ID).length;
+      return sameSource > 0 ? sameSource : null;
+    }
   } catch (error) {
     if (error?.code !== "ENOENT") {
       console.warn(`Could not read previous deals.json for import guard: ${error.message}`);
@@ -109,12 +114,16 @@ function assertSafeImportTotal(previousTotal, newTotal) {
   }
 }
 
-function parseSaleEnd(card) {
-  const raw = decodeHtml(card.match(/class="sale-end-date"[^>]*>\s*До:\s*(\d{1,2})\.(\d{1,2})\.(\d{4})/)?.[0] || "");
-  const match = raw.match(/До:\s*(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+function parseSaleEnd(card, today = todayIso()) {
+  const match = card.match(/custom-product-label__date">\s*до\s*(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?/i);
   if (!match) return null;
-  const [, day, month, year] = match;
-  return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+  const [, day, month, yearRaw] = match;
+  let year = yearRaw ? Number(yearRaw.length === 2 ? `20${yearRaw}` : yearRaw) : Number(today.slice(0, 4));
+  const mm = month.padStart(2, "0");
+  const dd = day.padStart(2, "0");
+  // "до 05.01" seen in December means January of the next year.
+  if (!yearRaw && `${year}-${mm}-${dd}` < today && Number(today.slice(5, 7)) - Number(mm) >= 6) year += 1;
+  return `${year}-${mm}-${dd}`;
 }
 
 function isExpired(end, today = todayIso()) {
@@ -122,16 +131,7 @@ function isExpired(end, today = todayIso()) {
 }
 
 function splitCards(html) {
-  const marker = '<div class="dede-unified-product-card';
-  const cards = [];
-  let index = html.indexOf(marker);
-  while (index >= 0) {
-    const next = html.indexOf(marker, index + marker.length);
-    cards.push(html.slice(index, next >= 0 ? next : undefined));
-    if (next < 0) break;
-    index = next;
-  }
-  return cards;
+  return html.split(/<article[^>]*\bcatalog-item\b/).slice(1).map((part) => part.split("</article>")[0]);
 }
 
 function normalizeMeasureUnit(unit) {
@@ -179,19 +179,20 @@ function inferSize(name) {
 function parseCards(html, source) {
   const today = todayIso();
   return splitCards(html).map((card) => {
-    const externalId = card.match(/data-product-id="([^"]+)/)?.[1];
-    const name = decodeHtml(card.match(/data-analytics-item_name="([^"]+)/)?.[1] || card.match(/alt="([^"]+)/)?.[1] || "");
-    const old = numberFrom(card.match(/class="old-price">([^<]+)/)?.[1]);
-    const price = numberFrom(card.match(/class="sale-price">([^<]+)/)?.[1] || card.match(/data-analytics-price="([^"]+)/)?.[1]);
-    if (!externalId || !name || !old || !price || price >= old) return null;
+    const productId = card.match(/data-productid="(\d+)"/)?.[1];
+    const name = decodeHtml(card.match(/catalog-item__title[^>]*>\s*<a[^>]*>([^<]+)/)?.[1] || "");
+    const price = numberFrom(card.match(/<data value="([\d.]+)" class="product-price__top/)?.[1]);
+    const old = numberFrom(card.match(/<data value="([\d.]+)" class="product-price__bottom/)?.[1]);
+    if (!productId || !name || !old || !price || price >= old) return null;
 
     const classification = classifyDeal(name);
     const { category, subcategory } = classification;
-    const end = parseSaleEnd(card);
+    const end = parseSaleEnd(card, today);
     const oldRounded = round2(old);
     const priceRounded = round2(price);
+    const productPath = card.match(/catalog-item__title[^>]*>\s*<a href="(\/product\/[^"]+)"/)?.[1] || "";
     return {
-      externalId: `${source.slug}:${externalId}`,
+      externalId: `${SOURCE_ID}:${productId}`,
       name,
       ...inferSize(name),
       category,
@@ -202,28 +203,16 @@ function parseCards(html, source) {
       price: priceRounded,
       end,
       endStatus: end ? (isExpired(end, today) ? "expired" : "known") : "unknown",
-      source: "de-deshevshe.com.ua",
+      source: SOURCE_ID,
       sourceUrl: source.url,
-      productUrl: decodeHtml(card.match(/href="(https:\/\/de-deshevshe\.com\.ua\/product\/[^"]+)/)?.[1] || ""),
+      promo: source.promo,
+      productUrl: productPath ? `${ATB_BASE}${decodeHtml(productPath)}` : "",
       image: decodeHtml(card.match(/<img[^>]+src="([^"]+)/)?.[1] || ""),
       color: refinedColors[category] || refinedColors["Інше"],
-      importedVia: "de-deshevshe-ajax",
+      importedVia: "atbmarket-html",
       discountPct: round2((1 - priceRounded / oldRounded) * 100)
     };
   }).filter(Boolean);
-}
-
-function extractAjaxParams(html) {
-  const ajaxUrl = html.match(/ajax_url['"]?\s*[:=]\s*['"]([^'"]+)/)?.[1] || html.match(/"ajax_url":"([^"]+)/)?.[1];
-  const nonce = html.match(/nonce['"]?\s*[:=]\s*['"]([^'"]+)/)?.[1] || html.match(/"nonce":"([^"]+)/)?.[1];
-  const button = html.match(/id="load-more-shop-sales"[^>]+>/)?.[0] || "";
-  return {
-    ajaxUrl,
-    nonce,
-    shopId: button.match(/data-shop-id="([^"]+)/)?.[1],
-    offset: Number(button.match(/data-offset="([^"]+)/)?.[1] || 48),
-    randomSeed: button.match(/data-random-seed="([^"]+)/)?.[1] || ""
-  };
 }
 
 async function fetchText(url) {
@@ -240,43 +229,29 @@ async function fetchText(url) {
   return response.text();
 }
 
-async function importSource(source) {
-  const html = await fetchText(source.url);
-  const params = extractAjaxParams(html);
-  let items = parseCards(html, source);
-  let offset = params.offset;
-  let pages = 1;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  while (params.ajaxUrl && params.nonce && params.shopId && pages < 120) {
-    const body = new URLSearchParams({
-      action: "dede_load_more_sales",
-      nonce: params.nonce,
-      shop_id: params.shopId,
-      offset: String(offset),
-      random_seed: params.randomSeed
-    });
-    const response = await fetch(params.ajaxUrl, {
-      method: "POST",
-      headers: {
-        "User-Agent": "Mozilla/5.0 PromoWatch prototype",
-        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-        "Referer": source.url,
-        "X-Requested-With": "XMLHttpRequest"
-      },
-      body
-    });
-    const payload = await response.json();
-    if (!payload.success) break;
-    const next = parseCards(payload.data.html || "", source);
-    if (!next.length) break;
-    items = items.concat(next);
+function lastPageFrom(html, url) {
+  const path = new URL(url).pathname.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pages = [...html.matchAll(new RegExp(`href="${path}\\?page=(\\d+)"`, "g"))].map((m) => Number(m[1]));
+  return pages.length ? Math.max(...pages) : 1;
+}
+
+async function importSource(source) {
+  const unique = new Map();
+  let pages = 0;
+  let lastPage = 1;
+  for (let page = 1; page <= Math.min(lastPage, MAX_PAGES_PER_SOURCE); page += 1) {
+    if (page > 1) await sleep(PAGE_DELAY_MS);
+    const html = await fetchText(page === 1 ? source.url : `${source.url}?page=${page}`);
+    lastPage = Math.max(lastPage, lastPageFrom(html, source.url));
+    const cards = parseCards(html, source);
     pages += 1;
-    offset += 48;
-    if (!payload.data.has_more) break;
+    const before = unique.size;
+    for (const item of cards) unique.set(item.externalId, item);
+    if (!cards.length || unique.size === before) break;
   }
 
-  const unique = new Map();
-  for (const item of items) unique.set(item.externalId, item);
   const uniqueItems = [...unique.values()];
   const activeItems = uniqueItems.filter((item) => item.endStatus !== "expired");
   return {
@@ -301,11 +276,16 @@ for (const source of sources) {
 }
 
 for (const result of results) {
-  console.log(`${result.source.store}: ${result.items.length} deals, ${result.pages} pages${result.error ? `, error: ${result.error}` : ""}`);
+  console.log(`${result.source.store} ${result.source.promo}: ${result.items.length} deals, ${result.pages} pages${result.error ? `, error: ${result.error}` : ""}`);
 }
 
-const deals = results
-  .flatMap((result) => result.items)
+const dealsById = new Map();
+for (const item of results.flatMap((result) => result.items)) {
+  const existing = dealsById.get(item.externalId);
+  if (!existing || item.price < existing.price) dealsById.set(item.externalId, item);
+}
+
+const deals = [...dealsById.values()]
   .sort((a, b) => a.store.localeCompare(b.store, "uk") || b.discountPct - a.discountPct || a.name.localeCompare(b.name, "uk"))
   .map((deal, index) => ({ id: index + 1, ...deal }));
 
@@ -317,7 +297,7 @@ const withoutEndDate = deals.filter((deal) => !deal.end).length;
 const knownEndDate = deals.length - withoutEndDate;
 
 const sourceHealth = results.map((result) => ({
-  name: `${result.source.store} Львів`,
+  name: `${result.source.store} · ${result.source.promo}`,
   state: result.error ? "Помилка" : "Імпортовано",
   detail: result.error
     ? result.error
@@ -331,7 +311,7 @@ await writeFile(dealsPath, JSON.stringify({
     generatedAt: new Date().toISOString(),
     actualOn: todayIso(),
     timezone: "Europe/Kyiv",
-    source: "de-deshevshe.com.ua AJAX",
+    source: "atbmarket.com (сторінки акцій АТБ)",
     total: deals.length,
     knownEndDate,
     withoutEndDate,
