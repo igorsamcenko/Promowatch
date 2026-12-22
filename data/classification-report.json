@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-21T05:59:36.250Z",
+  "generatedAt": "2026-12-22T05:50:44.394Z",
   "fixed": true,
   "changedDeals": 0,
   "before": {
     "ok": true,
-    "totalDeals": 1338,
+    "totalDeals": 1332,
     "issueCount": 0,
     "issues": [
       {
@@ -107,7 +107,7 @@
   },
   "after": {
     "ok": true,
-    "totalDeals": 1338,
+    "totalDeals": 1332,
     "issueCount": 0,
     "issues": [
       {
